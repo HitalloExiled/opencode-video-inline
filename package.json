@@ -1,0 +1,23 @@
+{
+  "name": "opencode-video-inline",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Inline video attachments uploaded by the Rune composer into native prompt files for video-capable models.",
+  "exports": {
+    ".": {
+      "import": "./index.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test test"
+  },
+  "devDependencies": {
+    "@opencode/plugin": "2.6.1",
+    "@opencode/schema": "2.6.1",
+    "@types/bun": "1.3.3",
+    "@types/node": "24.12.2",
+    "typescript": "5.8.2"
+  }
+}
