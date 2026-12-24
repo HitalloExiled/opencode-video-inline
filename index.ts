@@ -54,7 +54,9 @@ export default Plugin.define({
   async setup(ctx) {
     const hook = await ctx.session.hook("prompt", async (event) => {
       try {
-        const videos = videoAttachments(event.metadata?.attachments);
+        const videos = videoAttachments(event.metadata?.attachments, (duplicate) => {
+          log(`skip duplicate attachment ${event.sessionID}: ${duplicate.name} (${duplicate.path})`);
+        });
         if (videos.length === 0) return;
 
         if (!(await modelSupportsVideo(ctx, event.sessionID))) {

@@ -49,11 +49,26 @@ export function asVideoAttachment(value: unknown): VideoAttachment | undefined {
 }
 
 /** Video attachments out of a raw `metadata.attachments` value. */
-export function videoAttachments(attachments: unknown): VideoAttachment[] {
+export function videoAttachments(
+  attachments: unknown,
+  onDuplicate?: (entry: VideoAttachment) => void,
+): VideoAttachment[] {
   if (!Array.isArray(attachments)) return [];
-  return attachments
-    .map(asVideoAttachment)
-    .filter((entry): entry is VideoAttachment => entry !== undefined);
+  const seen = new Set<string>();
+  const videos: VideoAttachment[] = [];
+  for (const value of attachments) {
+    const entry = asVideoAttachment(value);
+    if (!entry) continue;
+    // The composer can attach the same file twice under two paths (local
+    // drag + upload); the first one wins, the duplicate is dropped.
+    if (seen.has(entry.name)) {
+      onDuplicate?.(entry);
+      continue;
+    }
+    seen.add(entry.name);
+    videos.push(entry);
+  }
+  return videos;
 }
 
 /** Remove the `Attached file: `<path>`` line, but only when other text remains. */
