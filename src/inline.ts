@@ -23,15 +23,28 @@ export type VideoAttachment = { name: string; mime: string; path: string };
 /** A prompt file, as the host mutates it (only the fields this plugin uses). */
 export type PromptFile = { uri: string; name?: string };
 
+/**
+ * MIME values Rune sends for uploads it could not type by magic bytes (the
+ * composer's path uploads fall back to these) — treat them as unknown so the
+ * extension decides.
+ */
+const GENERIC_MIMES = new Set(["", "application/octet-stream", "binary/octet-stream"]);
+
 export function asVideoAttachment(value: unknown): VideoAttachment | undefined {
   if (!value || typeof value !== "object") return undefined;
   const entry = value as { name?: unknown; mime?: unknown; path?: unknown };
   if (typeof entry.path !== "string" || !entry.path) return undefined;
-  let mime = typeof entry.mime === "string" ? entry.mime : "";
-  if (!mime) mime = VIDEO_EXT_MIME[extname(entry.path).toLowerCase()] ?? "";
-  if (!mime.startsWith("video/")) return undefined;
+  const declared = typeof entry.mime === "string" ? entry.mime.trim().toLowerCase() : "";
   const name =
     typeof entry.name === "string" && entry.name ? entry.name : basename(entry.path);
+  let mime = declared;
+  if (GENERIC_MIMES.has(mime)) {
+    mime =
+      VIDEO_EXT_MIME[extname(entry.path).toLowerCase()] ??
+      VIDEO_EXT_MIME[extname(name).toLowerCase()] ??
+      "";
+  }
+  if (!mime.startsWith("video/")) return undefined;
   return { name, mime, path: entry.path };
 }
 

@@ -50,6 +50,34 @@ describe("videoAttachments", () => {
     ]);
   });
 
+  test("derives the mime from the extension when mime is generic (octet-stream)", () => {
+    // Rune sends uploaded videos with mime application/octet-stream.
+    expect(
+      videoAttachments([
+        {
+          name: "Gravação_de_tela.webm",
+          mime: "application/octet-stream",
+          path: "/tmp/opencode/uploads/msg_x/Gravação_de_tela.webm",
+        },
+      ]),
+    ).toEqual([
+      {
+        name: "Gravação_de_tela.webm",
+        mime: "video/webm",
+        path: "/tmp/opencode/uploads/msg_x/Gravação_de_tela.webm",
+      },
+    ]);
+    expect(videoAttachments([{ name: "clip.mp4", mime: "application/octet-stream", path: "/u/upload" }])).toEqual([
+      { name: "clip.mp4", mime: "video/mp4", path: "/u/upload" },
+    ]);
+  });
+
+  test("ignores generic mime with an unknown extension", () => {
+    expect(
+      videoAttachments([{ name: "blob.bin", mime: "application/octet-stream", path: "/u/blob.bin" }]),
+    ).toEqual([]);
+  });
+
   test("ignores entries without a path and non-objects", () => {
     expect(videoAttachments([{ name: "x.mp4", mime: "video/mp4" }])).toEqual([]);
     expect(videoAttachments([null, 42, "video/mp4"])).toEqual([]);
@@ -215,6 +243,33 @@ describe("prompt hook", () => {
     expect((event.prompt.files[0] as { uri: string }).uri).toBe(
       `data:video/mp4;base64,${Buffer.from("video-bytes").toString("base64")}`,
     );
+  });
+
+  test("inlines a Rune upload sent with mime application/octet-stream", async () => {
+    const path = join(dir, "Gravação_de_tela.webm");
+    await writeFile(path, "webm-bytes");
+    const event = await runHook(
+      makeCtx({
+        sessionModel: { id: "muse-ember-1.1-free", providerID: "opencode" },
+        models: [
+          {
+            id: "muse-ember-1.1-free",
+            providerID: "opencode",
+            capabilities: { input: ["text", "image", "video", "pdf"] },
+          },
+        ],
+      }),
+      promptEvent({
+        metadata: { attachments: [{ name: "Gravação_de_tela.webm", mime: "application/octet-stream", path }] },
+        prompt: { text: `descreva\nAttached file: \`${path}\``, files: [] },
+      }),
+    );
+    expect(event.prompt.text).toBe("descreva");
+    expect(event.prompt.files).toHaveLength(1);
+    expect(event.prompt.files[0]).toEqual({
+      uri: `data:video/webm;base64,${Buffer.from("webm-bytes").toString("base64")}`,
+      name: "Gravação_de_tela.webm",
+    });
   });
 
   test("skips when the model does not accept video", async () => {
