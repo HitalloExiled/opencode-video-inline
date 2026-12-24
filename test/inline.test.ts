@@ -320,9 +320,9 @@ describe("prompt hook", () => {
     expect((event.prompt.files[0] as { uri: string }).uri).toBe(
       `data:video/webm;base64,${Buffer.from("local-bytes").toString("base64")}`,
     );
-    // The first path's line is stripped; the duplicate's line stays (it was
-    // never inlined) but the first was inlined, so text is not empty.
-    expect(event.prompt.text).toBe(`watch\nAttached file: \`${upload}\``);
+    // Both paths' lines are stripped: the duplicate was never inlined, and
+    // its dangling "Attached file:" line must not survive in the prompt text.
+    expect(event.prompt.text).toBe("watch");
   });
 
   test("skips when the model does not accept video", async () => {
