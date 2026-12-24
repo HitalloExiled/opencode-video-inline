@@ -50,6 +50,58 @@ describe("videoAttachments", () => {
     ]);
   });
 
+  test("derives the mime from the extension when mime is generic (octet-stream)", () => {
+    // Rune sends uploaded videos with mime application/octet-stream.
+    expect(
+      videoAttachments([
+        {
+          name: "Gravação_de_tela.webm",
+          mime: "application/octet-stream",
+          path: "/tmp/opencode/uploads/msg_x/Gravação_de_tela.webm",
+        },
+      ]),
+    ).toEqual([
+      {
+        name: "Gravação_de_tela.webm",
+        mime: "video/webm",
+        path: "/tmp/opencode/uploads/msg_x/Gravação_de_tela.webm",
+      },
+    ]);
+    expect(videoAttachments([{ name: "clip.mp4", mime: "application/octet-stream", path: "/u/upload" }])).toEqual([
+      { name: "clip.mp4", mime: "video/mp4", path: "/u/upload" },
+    ]);
+  });
+
+  test("deduplicates by name keeping the first entry (two paths, one file)", () => {
+    const duplicates: Array<{ name: string; mime: string; path: string }> = [];
+    const result = videoAttachments(
+      [
+        { name: "clip.webm", mime: "application/octet-stream", path: "/home/user/clip.webm" },
+        { name: "clip.webm", mime: "video/webm", path: "/tmp/opencode/uploads/msg_1/clip.webm" },
+      ],
+      (entry) => duplicates.push(entry),
+    );
+    expect(result).toEqual([{ name: "clip.webm", mime: "video/webm", path: "/home/user/clip.webm" }]);
+    expect(duplicates).toEqual([
+      { name: "clip.webm", mime: "video/webm", path: "/tmp/opencode/uploads/msg_1/clip.webm" },
+    ]);
+  });
+
+  test("keeps distinct names", () => {
+    expect(
+      videoAttachments([
+        { name: "a.mp4", mime: "video/mp4", path: "/u/a.mp4" },
+        { name: "b.mp4", mime: "video/mp4", path: "/u/b.mp4" },
+      ]).map((entry) => entry.name),
+    ).toEqual(["a.mp4", "b.mp4"]);
+  });
+
+  test("ignores generic mime with an unknown extension", () => {
+    expect(
+      videoAttachments([{ name: "blob.bin", mime: "application/octet-stream", path: "/u/blob.bin" }]),
+    ).toEqual([]);
+  });
+
   test("ignores entries without a path and non-objects", () => {
     expect(videoAttachments([{ name: "x.mp4", mime: "video/mp4" }])).toEqual([]);
     expect(videoAttachments([null, 42, "video/mp4"])).toEqual([]);
@@ -215,6 +267,62 @@ describe("prompt hook", () => {
     expect((event.prompt.files[0] as { uri: string }).uri).toBe(
       `data:video/mp4;base64,${Buffer.from("video-bytes").toString("base64")}`,
     );
+  });
+
+  test("inlines a Rune upload sent with mime application/octet-stream", async () => {
+    const path = join(dir, "Gravação_de_tela.webm");
+    await writeFile(path, "webm-bytes");
+    const event = await runHook(
+      makeCtx({
+        sessionModel: { id: "muse-ember-1.1-free", providerID: "opencode" },
+        models: [
+          {
+            id: "muse-ember-1.1-free",
+            providerID: "opencode",
+            capabilities: { input: ["text", "image", "video", "pdf"] },
+          },
+        ],
+      }),
+      promptEvent({
+        metadata: { attachments: [{ name: "Gravação_de_tela.webm", mime: "application/octet-stream", path }] },
+        prompt: { text: `descreva\nAttached file: \`${path}\``, files: [] },
+      }),
+    );
+    expect(event.prompt.text).toBe("descreva");
+    expect(event.prompt.files).toHaveLength(1);
+    expect(event.prompt.files[0]).toEqual({
+      uri: `data:video/webm;base64,${Buffer.from("webm-bytes").toString("base64")}`,
+      name: "Gravação_de_tela.webm",
+    });
+  });
+
+  test("inlines only the first of two same-name attachments (local + upload paths)", async () => {
+    const local = join(dir, "local.webm");
+    const upload = join(dir, "upload.webm");
+    await writeFile(local, "local-bytes");
+    await writeFile(upload, "upload-bytes");
+    const event = await runHook(
+      makeCtx({ sessionModel: { id: "glimmer", providerID: "local-video" }, models: [videoModel] }),
+      promptEvent({
+        metadata: {
+          attachments: [
+            { name: "Gravação.webm", mime: "application/octet-stream", path: local },
+            { name: "Gravação.webm", mime: "application/octet-stream", path: upload },
+          ],
+        },
+        prompt: {
+          text: `watch\nAttached file: \`${local}\`\nAttached file: \`${upload}\``,
+          files: [],
+        },
+      }),
+    );
+    expect(event.prompt.files).toHaveLength(1);
+    expect((event.prompt.files[0] as { uri: string }).uri).toBe(
+      `data:video/webm;base64,${Buffer.from("local-bytes").toString("base64")}`,
+    );
+    // Both paths' lines are stripped: the duplicate was never inlined, and
+    // its dangling "Attached file:" line must not survive in the prompt text.
+    expect(event.prompt.text).toBe("watch");
   });
 
   test("skips when the model does not accept video", async () => {

@@ -54,7 +54,11 @@ export default Plugin.define({
   async setup(ctx) {
     const hook = await ctx.session.hook("prompt", async (event) => {
       try {
-        const videos = videoAttachments(event.metadata?.attachments);
+        const duplicates: VideoAttachment[] = [];
+        const videos = videoAttachments(event.metadata?.attachments, (duplicate) => {
+          duplicates.push(duplicate);
+          log(`skip duplicate attachment ${event.sessionID}: ${duplicate.name} (${duplicate.path})`);
+        });
         if (videos.length === 0) return;
 
         if (!(await modelSupportsVideo(ctx, event.sessionID))) {
@@ -86,6 +90,11 @@ export default Plugin.define({
         let text = event.prompt.text;
         for (const video of inlined) {
           text = stripAttachedFileLine(text, video.path);
+        }
+        // The duplicate's "Attached file:" line goes too: it was never inlined
+        // and must not survive as a dangling reference in the prompt text.
+        for (const duplicate of duplicates) {
+          text = stripAttachedFileLine(text, duplicate.path);
         }
         event.prompt.text = text;
         log(
