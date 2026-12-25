@@ -59,8 +59,7 @@ GUI).
 `plugins/video-inline` é um git submodule (seu próprio repo,
 `opencode-video-inline`). Nunca commitar em `main`: branch, commit, merge só
 após aprovação, deletar a branch (local e origin). Depois, bump do ponteiro no
-branch de trabalho do pai sobre a `v2` do pai e merge na `v2` do pai.
+branch de trabalho do pai sobre a `main` do pai e merge na `main` do pai.
 
 O plugin é server-only V2 (hook `prompt` do contract 2.6): a `main` do
-submodule **é** a linha corrente (como `threads`, que nasceu no Rune) — não
-há branch `v2`.
+submodule é a linha corrente.

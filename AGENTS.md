@@ -20,8 +20,7 @@ test/             bun tests (pure helpers + hook against a fake ctx).
 ## Hard rules
 
 - **Server-only V2.** The `prompt` hook is a 2.6 contract; the submodule's
-  `main` **is** the current line (like `threads`). Do not create a `v2`
-  branch; do not merge `v2 → main` in the parent repo.
+  `main` is the current line.
 - **Never block a prompt.** The hook runs inside the prompt-admission path:
   every I/O failure (missing file, model lookup) is caught, logged
   best-effort to `/tmp/opencode/video-inline.log`, and the prompt proceeds
@@ -54,8 +53,8 @@ From the parent `opencode-tools/`: `bun run typecheck` covers
 `plugins/video-inline` is a git submodule (its own repo,
 `opencode-video-inline`); the parent tracks the pointer. Never commit on
 `main`: branch, commit, merge only after approval, delete the branch (local
-and origin). Then bump the pointer on a parent branch over the parent's `v2`
-(line) and merge/push the parent last.
+and origin). Then bump the pointer on a parent branch over the parent's `main`
+and merge/push the parent last.
 
 ## Live paths
 
